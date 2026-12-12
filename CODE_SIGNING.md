@@ -1,0 +1,41 @@
+﻿# Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+> **Status:** the project has applied to the SignPath Foundation program. Until it is accepted, releases are **not signed** and Windows SmartScreen shows an *unknown publisher* warning. Signed releases will show **SignPath Foundation** as the publisher.
+
+## What is signed
+
+Only these release files, built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) from the tagged source code in this repository:
+
+- `Battlelog Campaign Launcher.exe` (built from [`launcher/Launcher.cs`](launcher/Launcher.cs))
+- `BattlelogCampaignLauncher-Setup-<version>.exe` (built from [`installer/setup.iss`](installer/setup.iss))
+
+The PowerShell scripts in `src/app` are plain text and are shipped as they are in this repository. Nothing built outside GitHub Actions is ever signed, and every signing request is approved manually by an approver.
+
+## Team roles
+
+| Role | Who |
+|---|---|
+| Committers and reviewers | [Repository members](../../graphs/contributors) |
+| Approvers | Repository owner: [@IsidroPenh](https://github.com/IsidroPenh) |
+
+Committers push to the repository. Changes from anyone else arrive as pull requests and are reviewed before merging. Approvers approve each signing request in SignPath. All members use multi-factor authentication on GitHub and SignPath.
+
+## Privacy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+When you launch a campaign, it only contacts:
+
+- **battlelog.battlefield.com**, with your own Battlelog session, to request a one-time login code: the same requests the Battlelog website makes when you click *Play*.
+- **The EA app on your own PC** (`127.0.0.1`), to start the game.
+
+There is no telemetry, analytics or update check. Your Battlelog session is stored only on your PC, encrypted for your Windows user, and the uninstaller deletes it. Battlelog and the EA app are run by Electronic Arts under [EA's privacy policy](https://www.ea.com/legal/privacy-policy).
+
+## Checking a signature
+
+```powershell
+Get-AuthenticodeSignature ".\Battlelog Campaign Launcher.exe" | Format-List Status, SignerCertificate
+```
+

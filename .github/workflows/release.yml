@@ -1,0 +1,136 @@
+name: Release
+
+# Push a tag like v1.0.0 to build the launcher exe, the installer and the portable zip and publish them
+# as a GitHub release. "Run workflow" (manual) builds them as downloadable artifacts without publishing.
+#
+# Code signing (SignPath Foundation) runs only for tags, and only once these are set in
+# Settings > Secrets and variables > Actions (see CODE_SIGNING.md):
+#   secret   SIGNPATH_API_TOKEN
+#   variable SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  SIGN: ${{ startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = '0.0.0' }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          @"
+          using System.Reflection;
+          [assembly: AssemblyVersion("$version.0")]
+          [assembly: AssemblyFileVersion("$version.0")]
+          [assembly: AssemblyInformationalVersion("$version")]
+          "@ | Set-Content launcher\Version.cs
+
+      - name: Build launcher exe
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /platform:anycpu /win32icon:src\app\assets\app.ico "/out:src\Battlelog Campaign Launcher.exe" launcher\Launcher.cs launcher\Version.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ---- sign the launcher exe -------------------------------------------------------------
+      - name: Upload unsigned launcher
+        if: env.SIGN == 'true'
+        id: unsigned-launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-launcher
+          path: src/Battlelog Campaign Launcher.exe
+
+      - name: Sign launcher (SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-launcher.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-launcher
+
+      - name: Use signed launcher
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: Copy-Item 'signed-launcher\Battlelog Campaign Launcher.exe' 'src\Battlelog Campaign Launcher.exe' -Force
+
+      # ---- installer ---------------------------------------------------------------------------
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" "/DRepoUrl=${{ github.server_url }}/${{ github.repository }}" installer\setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload unsigned installer
+        if: env.SIGN == 'true'
+        id: unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist/BattlelogCampaignLauncher-Setup-*.exe
+
+      - name: Sign installer (SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installer
+
+      - name: Use signed installer
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: Copy-Item signed-installer\*.exe dist\ -Force
+
+      # ---- portable zip ------------------------------------------------------------------------
+      - name: Build portable zip
+        shell: pwsh
+        run: |
+          $stage = "stage\Battlelog Campaign Launcher"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item src\* $stage -Recurse
+          Remove-Item "$stage\Setup.cmd"
+          Copy-Item README.md, LICENSE "$stage\app"
+          (Get-Content 'installer\HOW TO START.txt' -Raw).Replace('{REPO_URL}', '${{ github.server_url }}/${{ github.repository }}') | Set-Content "$stage\HOW TO START.txt"
+          Compress-Archive -Path "stage\*" -DestinationPath "dist\BattlelogCampaignLauncher-Portable-$env:VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/*
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          body: |
+            **Download `BattlelogCampaignLauncher-Setup-${{ env.VERSION }}.exe`**, run it, and follow the setup assistant.
+            Prefer no installer? Use the Portable zip and open `Battlelog Campaign Launcher.exe`.
+
+            [Code signing policy](${{ github.server_url }}/${{ github.repository }}/blob/main/CODE_SIGNING.md)

@@ -1,0 +1,15 @@
+# Your Battlelog session: never commit it
+cookie.dat
+battlelog-cookie.txt
+
+# Local settings and logs
+config.json
+*.log
+
+# Browser network captures contain cookies
+*.har
+
+# Build output
+dist/
+stage/
+src/*.exe

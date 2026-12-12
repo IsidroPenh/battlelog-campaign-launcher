@@ -1,0 +1,16 @@
+Battlelog Campaign Launcher
+===========================
+
+  >>  Double-click "Battlelog Campaign Launcher.exe" to start.  <<
+
+The setup has two steps:
+  1. Connect your Battlelog account (it explains how).
+  2. Press Play, or create a desktop shortcut for each game.
+
+Keep this folder where it is: the shortcuts point here.
+The "app" folder holds the scripts the launcher runs. You don't need to open it.
+
+Windows may say the program is from an unknown publisher, because it is not
+code-signed yet. Click "More info" > "Run anyway".
+
+Help, updates and source code: {REPO_URL}

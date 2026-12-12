@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Never paste your beaker.session.id cookie, cookie.dat or a .har file here: they contain your Battlelog login."
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options: [Battlefield 3, Battlefield 4, Battlefield Hardline]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead (error message, splash screen, Battlelog opened, no window...).
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: launcher.log
+      render: text
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
