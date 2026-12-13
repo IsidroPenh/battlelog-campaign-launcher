@@ -196,6 +196,14 @@ function Get-LaunchArgs([string]$Game, [string]$Join = '') {
     <!-- Page 2: games -->
     <Border x:Name="Page2" Grid.Row="2" Background="#1A1D23" CornerRadius="10" Padding="22" Visibility="Collapsed">
       <StackPanel>
+        <Border x:Name="UpdateBar" Visibility="Collapsed" Background="#2A2217" BorderBrush="#F28C28" BorderThickness="1"
+                CornerRadius="6" Padding="12,8" Margin="0,0,0,14">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="TxtUpdate" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <Button x:Name="BtnUpdate" Grid.Column="1" Style="{StaticResource Btn}" Content="View release" Padding="12,5" Margin="12,0,0,0"/>
+          </Grid>
+        </Border>
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
@@ -237,6 +245,7 @@ function Get-LaunchArgs([string]$Game, [string]$Join = '') {
 
         <CheckBox x:Name="ChkFocus" Content="Bring the game window to the front once it has loaded"/>
         <CheckBox x:Name="ChkRestart" Margin="0,10,0,0" Content="Restart the EA app automatically when it gets stuck on an old launch"/>
+        <CheckBox x:Name="ChkUpdates" Margin="0,10,0,0" Content="Tell me when a new version is available (asks GitHub when this window opens)"/>
 
         <TextBlock x:Name="TxtStatus2" Margin="0,16,0,0" TextWrapping="Wrap"/>
       </StackPanel>
@@ -280,7 +289,7 @@ try { $win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create((New-Object
 $ui = @{}
 foreach ($n in 'Step1Dot', 'Step1Num', 'Step1Label', 'Step2Dot', 'Step2Num', 'Step2Label', 'Page1', 'Page2',
                'BtnOpen', 'BtnCopyName', 'PwdCookie', 'TxtCookie', 'BtnPaste', 'BtnShow', 'BtnConnect', 'TxtStatus1',
-               'TxtAccount', 'BtnRefresh', 'GameList', 'TxtServer', 'RdoJoinBfh', 'RdoJoinBf4', 'RdoJoinBf3', 'BtnServerPaste', 'BtnServerShortcut', 'BtnServerJoin', 'BtnAllShortcuts', 'BtnSetupShortcut', 'ChkFocus', 'ChkRestart', 'TxtStatus2', 'BtnLog', 'BtnBack', 'BtnNext') {
+               'TxtAccount', 'BtnRefresh', 'GameList', 'TxtServer', 'RdoJoinBfh', 'RdoJoinBf4', 'RdoJoinBf3', 'BtnServerPaste', 'BtnServerShortcut', 'BtnServerJoin', 'BtnAllShortcuts', 'BtnSetupShortcut', 'ChkFocus', 'ChkRestart', 'ChkUpdates', 'UpdateBar', 'TxtUpdate', 'BtnUpdate', 'TxtStatus2', 'BtnLog', 'BtnBack', 'BtnNext') {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -319,6 +328,7 @@ function Save-Options {
     $script:Cfg = Read-AppConfig   # re-read: the launcher may have saved game paths meanwhile
     $Cfg.focusWindow        = [bool]$ui.ChkFocus.IsChecked
     $Cfg.restartEaAppIfBusy = [bool]$ui.ChkRestart.IsChecked
+    $Cfg.checkUpdates       = [bool]$ui.ChkUpdates.IsChecked
     Save-AppConfig $Cfg
 }
 
@@ -523,7 +533,8 @@ because the game is started by the EA app and not by this script.
 
 $ui.ChkFocus.IsChecked   = [bool]$Cfg.focusWindow
 $ui.ChkRestart.IsChecked = [bool]$Cfg.restartEaAppIfBusy
-foreach ($chk in @($ui.ChkFocus, $ui.ChkRestart)) {
+$ui.ChkUpdates.IsChecked = [bool]$Cfg.checkUpdates
+foreach ($chk in @($ui.ChkFocus, $ui.ChkRestart, $ui.ChkUpdates)) {
     $chk.Add_Checked({ Save-Options })
     $chk.Add_Unchecked({ Save-Options })
 }
@@ -626,8 +637,54 @@ if ($saved) {
 } else {
     Show-Page 1
 }
+# ---- new version notice: one request to GitHub in the background; it only offers a link to the release page
+$script:UpdateUrl = $null
+function Start-UpdateCheck {
+    $current = Get-AppVersion
+    if (-not $current) { return }   # running from source: nothing to compare
+    # Nothing is sent to GitHub unless the user agrees: ask once, and remember the answer.
+    if ($null -eq $Cfg.checkUpdates) {
+        $answer = [System.Windows.MessageBox]::Show(
+            "Check GitHub for a newer version when this window opens?`n`nIt is one request to github.com; GitHub sees your IP address and the version you use, like any web request. Nothing is downloaded or installed. You can change this later in the options.",
+            'Battlelog Campaign Launcher', 'YesNo', 'Question')
+        $script:Cfg = Read-AppConfig
+        $Cfg.checkUpdates = ($answer -eq 'Yes')
+        Save-AppConfig $Cfg
+        $ui.ChkUpdates.IsChecked = [bool]$Cfg.checkUpdates
+    }
+    if (-not [bool]$Cfg.checkUpdates) { return }
+    $script:UpdateCur = $current
+    $script:UpdateTmp = Join-Path $env:TEMP ("blcl-update-{0}.json" -f $PID)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'curl.exe'
+    $psi.Arguments = ('-s -m 6 -L -A "BattlelogCampaignLauncher/{0}" -H "Accept: application/vnd.github+json" -o "{1}" "{2}"' -f $current, $script:UpdateTmp, $ReleaseApi)
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    try { $script:UpdateProc = [System.Diagnostics.Process]::Start($psi) } catch { return }
+    $script:UpdateTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $script:UpdateTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+    $script:UpdateTimer.Add_Tick({
+        if (-not $script:UpdateProc.HasExited) { return }
+        $script:UpdateTimer.Stop()
+        try {
+            if (Test-Path -LiteralPath $script:UpdateTmp) {
+                $rel = Get-NewerRelease (Get-Content -LiteralPath $script:UpdateTmp -Raw) $script:UpdateCur
+                Remove-Item -LiteralPath $script:UpdateTmp -Force -ErrorAction SilentlyContinue
+                if ($rel) {
+                    $script:UpdateUrl = $rel.Url
+                    $ui.TxtUpdate.Text = ("Version {0} is available (you have {1})." -f $rel.Version, $script:UpdateCur)
+                    $ui.UpdateBar.Visibility = 'Visible'
+                }
+            }
+        } catch {}
+    })
+    $script:UpdateTimer.Start()
+}
+$ui.BtnUpdate.Add_Click({ if ($script:UpdateUrl) { Start-Process $script:UpdateUrl } })
+
 # Fill the game list once the window is visible, so it opens instantly.
 $win.Add_ContentRendered({
     if ($saved) { Update-GameCards } else { [void]$ui.PwdCookie.Focus() }
+    Start-UpdateCheck
 })
 [void]$win.ShowDialog()

@@ -29,7 +29,7 @@ function Get-AppPath([string]$Name) { return (Join-Path $AppRoot $Name) }
 # ---------------------------------------------------------------- config
 
 function Read-AppConfig {
-    $cfg = [ordered]@{ focusWindow = $true; restartEaAppIfBusy = $true; eaDesktopPath = ''; bf3Exe = ''; bf4Exe = ''; bfhExe = '' }
+    $cfg = [ordered]@{ focusWindow = $true; restartEaAppIfBusy = $true; checkUpdates = $null; eaDesktopPath = ''; bf3Exe = ''; bf4Exe = ''; bfhExe = '' }
     $p = Get-AppPath 'config.json'
     if (Test-Path $p) {
         try {
@@ -42,6 +42,32 @@ function Read-AppConfig {
 
 function Save-AppConfig($Cfg) {
     ($Cfg | ConvertTo-Json) | Set-Content -Path (Get-AppPath 'config.json') -Encoding UTF8
+}
+
+# ---------------------------------------------------------------- update check
+
+$ReleaseRepo = 'https://github.com/IsidroPenh/battlelog-campaign-launcher'
+$ReleaseApi  = 'https://api.github.com/repos/IsidroPenh/battlelog-campaign-launcher/releases/latest'
+
+# The release workflow writes app\version.txt. Running from source there is no such file: no update check.
+function Get-AppVersion {
+    $f = Get-AppPath 'version.txt'
+    if (Test-Path -LiteralPath $f) {
+        $v = (Get-Content -LiteralPath $f -Raw).Trim()
+        if ($v -match '^\d+\.\d+\.\d+$' -and $v -ne '0.0.0') { return $v }
+    }
+    return $null
+}
+
+# Returns @{ Version; Url } when the GitHub answer describes a newer release than $Current, otherwise $null.
+# Only a link back to this project's releases is ever returned, and nothing is downloaded or run.
+function Get-NewerRelease([string]$Json, [string]$Current) {
+    $j = ConvertFrom-JsonLoose $Json
+    if (-not $j -or -not $j.tag_name) { return $null }
+    $latest = ([string]$j.tag_name).TrimStart('v')
+    if ($latest -notmatch '^\d+\.\d+\.\d+$') { return $null }
+    try { if (-not ([version]$latest -gt [version]$Current)) { return $null } } catch { return $null }
+    return @{ Version = $latest; Url = "$ReleaseRepo/releases/tag/v$latest" }
 }
 
 # ---------------------------------------------------------------- Battlelog session cookie

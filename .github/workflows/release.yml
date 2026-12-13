@@ -31,6 +31,7 @@ jobs:
           $version = '${{ github.ref_name }}'.TrimStart('v')
           if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = '0.0.0' }
           "VERSION=$version" >> $env:GITHUB_ENV
+          Set-Content -Path src\app\version.txt -Value $version -Encoding ascii
           @"
           using System.Reflection;
           [assembly: AssemblyVersion("$version.0")]

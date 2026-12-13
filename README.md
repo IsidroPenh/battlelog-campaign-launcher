@@ -94,6 +94,7 @@ You can also do this from the setup assistant: paste the server link in the *Joi
 |---|---|---|
 | `focusWindow` | `true` | Brings the game window to the front once it has loaded. The game starts with `-Origin_NoAppFocus`, so it otherwise stays behind other windows. |
 | `restartEaAppIfBusy` | `true` | If the EA app answers `ANOTHER_REQUEST_IS_ACTIVE` (it often keeps an old launch open after the game closes), restart it and try again. |
+| `checkUpdates` | *(asks once)* | Lets the setup assistant check GitHub for a newer release when it opens and show a link to it. Nothing is downloaded or installed, and nothing is sent unless you answer yes. Only in installed or portable builds, not when running from source. |
 | `eaDesktopPath` | *(auto)* | Path to `EADesktop.exe`, if it is not in the default location. |
 
 If the EA app is closed, the launcher starts it and waits until you are signed in.

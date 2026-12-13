@@ -31,7 +31,9 @@ When you launch a campaign, it only contacts:
 - **battlelog.battlefield.com**, with your own Battlelog session, to request a one-time login code: the same requests the Battlelog website makes when you click *Play*.
 - **The EA app on your own PC** (`127.0.0.1`), to start the game.
 
-There is no telemetry, analytics or update check. Your Battlelog session is stored only on your PC, encrypted for your Windows user, and the uninstaller deletes it. Battlelog and the EA app are run by Electronic Arts under [EA's privacy policy](https://www.ea.com/legal/privacy-policy).
+The setup assistant can also check whether a newer version exists, but only if you say yes when it asks the first time (you can change it in the options). That is one request to `api.github.com` for this project's latest release; nothing is downloaded or installed, and GitHub sees your IP address and the version number like in any web request.
+
+There is no telemetry or analytics. Your Battlelog session is stored only on your PC, encrypted for your Windows user, and the uninstaller deletes it. Battlelog and the EA app are run by Electronic Arts under [EA's privacy policy](https://www.ea.com/legal/privacy-policy).
 
 ## Checking a signature
 

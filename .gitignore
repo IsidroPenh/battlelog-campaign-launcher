@@ -13,3 +13,4 @@ config.json
 dist/
 stage/
 src/*.exe
+src/app/version.txt
