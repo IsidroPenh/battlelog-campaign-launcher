@@ -31,17 +31,23 @@ if (-not (Test-Path -LiteralPath $LauncherExe)) { $LauncherExe = Get-AppPath 'Ba
 
 # What shortcuts, Play and Playnite should run. The small exe (built by the release workflow) shows the
 # app icon and starts PowerShell without a console flash; without it, PowerShell is used directly.
-function Get-LaunchTarget([string]$Game = '') {
+function Get-LaunchTarget([string]$Game = '', [string]$Join = '') {
     if (Test-Path -LiteralPath $LauncherExe) {
-        if ($Game) { return @{ Path = $LauncherExe; Args = "-Game $Game" } }
+        if ($Game) {
+            $a = "-Game $Game"
+            if ($Join) { $a += " -Join `"$Join`"" }
+            return @{ Path = $LauncherExe; Args = $a }
+        }
         return @{ Path = $LauncherExe; Args = '' }
     }
-    if ($Game) { return @{ Path = $PsExe; Args = (Get-LaunchArgs $Game) } }
+    if ($Game) { return @{ Path = $PsExe; Args = (Get-LaunchArgs $Game $Join) } }
     return @{ Path = $PsExe; Args = ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "{0}"' -f (Get-AppPath 'Setup.ps1')) }
 }
 
-function Get-LaunchArgs([string]$Game) {
-    return ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Game {1}' -f $LaunchScript, $Game)
+function Get-LaunchArgs([string]$Game, [string]$Join = '') {
+    $a = ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Game {1}' -f $LaunchScript, $Game)
+    if ($Join) { $a += " -Join `"$Join`"" }
+    return $a
 }
 
 # ---------------------------------------------------------------- layout
@@ -94,6 +100,11 @@ function Get-LaunchArgs([string]$Game) {
     </Style>
     <Style TargetType="CheckBox">
       <Setter Property="Foreground" Value="#E8EAED"/>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#E8EAED"/>
+      <Setter Property="Margin" Value="0,0,18,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style x:Key="Num" TargetType="Border">
       <Setter Property="Width" Value="24"/>
@@ -199,7 +210,25 @@ function Get-LaunchArgs([string]$Game) {
         <TextBlock Foreground="#9AA0A6" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                    Text="Battlefield Hardline is tested. Battlefield 3 and 4 use the same Battlelog code but are not confirmed yet: if you try one, please report it on GitHub."/>
 
-        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+        <Border Height="1" Background="#2C313A" Margin="0,16,0,14"/>
+        <TextBlock Text="Join a multiplayer server" FontWeight="SemiBold"/>
+        <TextBlock Foreground="#9AA0A6" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,8"
+                   Text="In Battlelog, click a server in the list, then View full server page, and paste its address here (experimental, tested on Hardline). Join it now, or make a desktop shortcut that joins it in one click."/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock Text="Game:" Foreground="#9AA0A6" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <RadioButton x:Name="RdoJoinBfh" Content="Battlefield Hardline" IsChecked="True" GroupName="JoinGame"/>
+          <RadioButton x:Name="RdoJoinBf4" Content="Battlefield 4" GroupName="JoinGame"/>
+          <RadioButton x:Name="RdoJoinBf3" Content="Battlefield 3" GroupName="JoinGame"/>
+        </StackPanel>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBox x:Name="TxtServer" Grid.Column="0" VerticalContentAlignment="Center"/>
+          <Button x:Name="BtnServerPaste" Grid.Column="1" Style="{StaticResource Btn}" Content="Paste" Margin="8,0,0,0"/>
+          <Button x:Name="BtnServerShortcut" Grid.Column="2" Style="{StaticResource Btn}" Content="Desktop shortcut" Margin="8,0,0,0"/>
+          <Button x:Name="BtnServerJoin" Grid.Column="3" Style="{StaticResource Primary}" Content="Join" Padding="22,7" Margin="8,0,0,0"/>
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
           <Button x:Name="BtnAllShortcuts" Style="{StaticResource Btn}" Content="Desktop shortcuts for all installed games"/>
           <Button x:Name="BtnSetupShortcut" Style="{StaticResource Btn}" Content="Add Setup to the desktop" Margin="8,0,0,0"/>
         </StackPanel>
@@ -251,7 +280,7 @@ try { $win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create((New-Object
 $ui = @{}
 foreach ($n in 'Step1Dot', 'Step1Num', 'Step1Label', 'Step2Dot', 'Step2Num', 'Step2Label', 'Page1', 'Page2',
                'BtnOpen', 'BtnCopyName', 'PwdCookie', 'TxtCookie', 'BtnPaste', 'BtnShow', 'BtnConnect', 'TxtStatus1',
-               'TxtAccount', 'BtnRefresh', 'GameList', 'BtnAllShortcuts', 'BtnSetupShortcut', 'ChkFocus', 'ChkRestart', 'TxtStatus2', 'BtnLog', 'BtnBack', 'BtnNext') {
+               'TxtAccount', 'BtnRefresh', 'GameList', 'TxtServer', 'RdoJoinBfh', 'RdoJoinBf4', 'RdoJoinBf3', 'BtnServerPaste', 'BtnServerShortcut', 'BtnServerJoin', 'BtnAllShortcuts', 'BtnSetupShortcut', 'ChkFocus', 'ChkRestart', 'TxtStatus2', 'BtnLog', 'BtnBack', 'BtnNext') {
     $ui[$n] = $win.FindName($n)
 }
 
@@ -500,6 +529,65 @@ foreach ($chk in @($ui.ChkFocus, $ui.ChkRestart)) {
 }
 
 $ui.BtnRefresh.Add_Click({ Update-GameCards })
+
+# ---- join a server: the game comes from the selector (pasting a link selects it automatically)
+function Get-ServerTarget {
+    $text = $ui.TxtServer.Text.Trim()
+    $guid = ConvertTo-ServerGuid $text
+    if (-not $guid) {
+        Set-Status $ui.TxtStatus2 'Paste the address of the server page: click the server in Battlelog, then View full server page.' 'warn'
+        return $null
+    }
+    $game = 'bfh'
+    if ($ui.RdoJoinBf4.IsChecked) { $game = 'bf4' } elseif ($ui.RdoJoinBf3.IsChecked) { $game = 'bf3' }
+    return @{ Game = $game; Guid = $guid }
+}
+
+# A pasted link already says which game it belongs to: select it for the user.
+$ui.TxtServer.Add_TextChanged({
+    if ($ui.TxtServer.Text -match 'battlelog\.battlefield\.com/(bf3|bf4|bfh)/') {
+        switch ($Matches[1]) {
+            'bf3' { $ui.RdoJoinBf3.IsChecked = $true }
+            'bf4' { $ui.RdoJoinBf4.IsChecked = $true }
+            default { $ui.RdoJoinBfh.IsChecked = $true }
+        }
+    }
+})
+
+$ui.BtnServerPaste.Add_Click({
+    try { if ([System.Windows.Clipboard]::ContainsText()) { $ui.TxtServer.Text = [System.Windows.Clipboard]::GetText().Trim() } } catch {}
+})
+
+$ui.BtnServerJoin.Add_Click({
+    $s = Get-ServerTarget
+    if (-not $s) { return }
+    Save-Options
+    $t = Get-LaunchTarget $s.Game $s.Guid
+    Start-Process -FilePath $t.Path -ArgumentList $t.Args -WorkingDirectory $AppRoot -WindowStyle Hidden
+    Set-Status $ui.TxtStatus2 ("Joining the server in {0}... If nothing happens, click Open log." -f $BL_Games[$s.Game].Name) 'info'
+})
+
+$ui.BtnServerShortcut.Add_Click({
+    $s = Get-ServerTarget
+    if (-not $s) { return }
+    $g = $BL_Games[$s.Game]
+    # Name the shortcut after the server; fall back to the start of its id if Battlelog does not answer.
+    $label = $s.Guid.Substring(0, 8)
+    Set-Busy $true
+    try {
+        $sid = Read-SessionId
+        if ($sid) { $label = [string](Get-BattlelogServer $s.Game $s.Guid $sid).name }
+    } catch {} finally { Set-Busy $false }
+    $label = ($label -replace '[^\p{L}\p{N} ._-]', '').Trim()
+    if (-not $label) { $label = $s.Guid.Substring(0, 8) }
+    if ($label.Length -gt 50) { $label = $label.Substring(0, 50).Trim() }
+    $name = '{0} - {1}' -f $g.Name, $label
+    $exe = Find-GameExe $s.Game
+    $icon = "$(Get-AppIcon),0"
+    if ($exe) { Save-GameExe $s.Game $exe; $icon = "$exe,0" }
+    New-DesktopShortcut $name (Get-LaunchTarget $s.Game $s.Guid) "Join a $($g.Name) server (Battlelog Campaign Launcher)" $icon
+    Set-Status $ui.TxtStatus2 "Shortcut created on your desktop: $name" 'ok'
+})
 
 $ui.BtnAllShortcuts.Add_Click({
     if (-not (Test-EaAppRunning)) { Set-Status $ui.TxtStatus2 'Open the EA app first, so the setup can see which games are installed.' 'warn'; return }

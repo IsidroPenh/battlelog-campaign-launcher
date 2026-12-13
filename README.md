@@ -76,6 +76,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Launch-Campaign.ps1 -Game bf
 
 Add `-Quiet` to write errors only to the log, without message boxes.
 
+### Join a multiplayer server (experimental)
+
+```powershell
+"%LOCALAPPDATA%\Programs\Battlelog Campaign Launcher\Battlelog Campaign Launcher.exe" -Game bfh -Join "https://battlelog.battlefield.com/bfh/servers/show/pc/<server-guid>/"
+```
+
+You can also do this from the setup assistant: paste the server link in the *Join a multiplayer server* box and click *Join*, or *Desktop shortcut* to get a shortcut named after the server.
+
+`-Join` takes the Battlelog page link of a server (or just its GUID) and joins it directly, so you can make one shortcut per favorite server. To get the link: in the Battlelog server list, click the server and then **View full server page**, and copy the address from your browser's address bar (the page of the server, not the list). Servers with a password are not supported yet. It is verified on Battlefield Hardline only; BF3/BF4 may need small changes, and reports are welcome.
+
 ## Options
 
 `config.json` is created in the install folder when you change an option in the setup assistant:

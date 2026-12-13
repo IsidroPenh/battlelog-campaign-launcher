@@ -13,6 +13,10 @@
 .PARAMETER Game
     bf3, bf4 or bfh.
 
+.PARAMETER Join
+    Optional. A Battlelog server page URL (or just its GUID) to join that multiplayer server
+    directly instead of starting the campaign. Experimental; verified on Battlefield Hardline.
+
 .PARAMETER Quiet
     Do not show message boxes on errors (errors are still written to launcher.log).
 
@@ -24,6 +28,8 @@ param(
     [Parameter(Mandatory = $true, Position = 0)]
     [ValidateSet('bf3', 'bf4', 'bfh')]
     [string]$Game,
+
+    [string]$Join,
 
     [switch]$Quiet
 )
@@ -90,14 +96,27 @@ foreach ($n in $G.Processes) {
 # 4) Persona and campaign command line from Battlelog -------------------------------------------
 try {
     $persona = Get-BattlelogPersona $Game $sid
-    $baseCmd = Get-CampaignCommandLine $Game $sid
+    $modeKey = '2'
+    if ($Join) { $modeKey = '1' }
+    $baseCmd = Get-CampaignCommandLine $Game $sid $modeKey
+    if ($Join) {
+        $serverGuid = ConvertTo-ServerGuid $Join
+        if (-not $serverGuid) { throw 'The -Join value must be a Battlelog server page link or the server GUID.' }
+        $server = Get-BattlelogServer $Game $serverGuid $sid
+        if ($server.hasPassword) { throw 'That server has a password, which is not supported yet.' }
+    }
 } catch { Stop-WithError $_.Exception.Message }
 Write-Log 'Battlelog session OK'
+if ($Join) { Write-Log ('joining server: ' + $server.name) }
 
 # Same command line Battlelog builds. requestStateParams is a small XML element whose
 # quotes are escaped as \" so it survives being passed inside a quoted argument.
 function New-CampaignCommandLine($Token) {
-    $attrs = [ordered]@{ personaref = $persona.Id; levelmode = 'sp' }
+    if ($Join) {
+        $attrs = [ordered]@{ putinsquad = 'true'; gameid = [string]$server.gameId; role = 'soldier'; personaref = $persona.Id; levelmode = 'mp' }
+    } else {
+        $attrs = [ordered]@{ personaref = $persona.Id; levelmode = 'sp' }
+    }
     if ($Token.encryptedToken) { $attrs['logintoken'] = [string]$Token.encryptedToken }   # older games only
     $xml = '<data'
     foreach ($k in $attrs.Keys) {
@@ -108,11 +127,18 @@ function New-CampaignCommandLine($Token) {
 
     $cmd = $baseCmd
     if ($Token.authCode) { $cmd += " $($G.AuthArg) $($Token.authCode)" }
-    $cmd += ' -requestState State_ResumeCampaign -requestStateParams "' + $xml + '"'
+    $state = 'State_ResumeCampaign'
+    if ($Join) { $state = 'State_ClaimReservation' }
+    $cmd += " -requestState $state -requestStateParams `"" + $xml + '"'
     return $cmd
 }
 
 function Invoke-CampaignLaunch {
+    # The slot reservation only lasts 60 seconds, so it is made right before the login code and launch.
+    if ($Join) {
+        try { [void](Request-BattlelogSlot $Game $persona.Id ([string]$server.gameId) $sid) } catch { Stop-WithError $_.Exception.Message }
+        Write-Log 'server slot reserved'
+    }
     try { $token = Get-BattlelogToken $Game $persona.Id $sid } catch { Stop-WithError $_.Exception.Message }
     if ($token.encryptedToken) { Write-Log 'login code OK (with legacy token)' } else { Write-Log 'login code OK' }
     $cmd  = New-CampaignCommandLine $token

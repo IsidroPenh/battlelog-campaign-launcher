@@ -3,6 +3,7 @@
 // (or next to it, when there is no "app" folder) without showing a console window:
 //   "Battlelog Campaign Launcher.exe"              opens the setup assistant (Setup.ps1)
 //   "Battlelog Campaign Launcher.exe" -Game bfh    launches a campaign (Launch-Campaign.ps1), bf3 | bf4 | bfh
+//   "Battlelog Campaign Launcher.exe" -Game bfh -Join <server link or GUID>   joins a multiplayer server (experimental)
 // Kept C# 5 compatible so it builds with the csc.exe that ships with Windows (.NET Framework 4).
 using System;
 using System.Diagnostics;
@@ -33,10 +34,12 @@ static class Program
         string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
 
         string game = null;
+        string join = null;
         for (int i = 0; i < args.Length; i++)
         {
             string a = args[i].TrimStart('-', '/').ToLowerInvariant();
             if (a == "game" && i + 1 < args.Length) { game = args[++i].ToLowerInvariant(); }
+            else if (a == "join" && i + 1 < args.Length) { join = args[++i].Replace("\"", ""); }
         }
 
         string script;
@@ -55,6 +58,7 @@ static class Program
             }
             script = Path.Combine(dir, "Launch-Campaign.ps1");
             arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" -Game " + game;
+            if (!string.IsNullOrEmpty(join)) { arguments += " -Join \"" + join + "\""; }
         }
 
         if (!File.Exists(script))

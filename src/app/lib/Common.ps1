@@ -92,16 +92,21 @@ function ConvertFrom-JsonLoose([string]$Text) {
     try { return ($Text.Substring($a, $b - $a + 1) | ConvertFrom-Json) } catch { return $null }
 }
 
-function Invoke-Battlelog([string]$Game, [string]$Path, [string]$SessionId) {
+function Invoke-Battlelog([string]$Game, [string]$Path, [string]$SessionId, [string]$PostBody = $null, [string]$Page = 'campaign') {
     $g   = $BL_Games[$Game]
     $ts  = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
     $url = "$BL_Base/$($g.Section)/$Path"
     if ($url.Contains('?')) { $url += "&_=$ts" } else { $url += "?_=$ts" }
     $cookie = "beaker.session.id=$SessionId; gateSection=$($g.GameId)"
-    $raw = Invoke-Curl @('-s', '-m', '20', '-A', $BL_UA, '-b', $cookie,
+    $a = @('-s', '-m', '20', '-A', $BL_UA, '-b', $cookie,
         '-H', 'X-Requested-With: XMLHttpRequest',
         '-H', 'Accept: application/json, text/javascript, */*; q=0.01',
-        '-e', "$BL_Base/$($g.Section)/campaign/", $url)
+        '-e', "$BL_Base/$($g.Section)/$Page/")
+    if ($PostBody) {
+        $a += @('-X', 'POST', '-H', 'Content-Type: application/x-www-form-urlencoded; charset=UTF-8',
+                '-H', "Origin: $BL_Base", '--data-raw', $PostBody)
+    }
+    $raw = Invoke-Curl ($a + $url)
     $json = ConvertFrom-JsonLoose $raw
     return [pscustomobject]@{ Raw = $raw; Json = $json; Ok = [bool]($json -and $json.type -eq 'success') }
 }
@@ -127,12 +132,46 @@ function Get-BattlelogPersona([string]$Game, [string]$SessionId) {
 }
 
 # Battlelog stores one command line per mode (1 = MP, 2 = SP, 4 = CO-OP) and adds --activate-webhelper.
-function Get-CampaignCommandLine([string]$Game, [string]$SessionId) {
+function Get-CampaignCommandLine([string]$Game, [string]$SessionId, [string]$Mode = '2') {
     $r  = Invoke-Battlelog $Game 'launcher/settings/' $SessionId
     $cl = $null
-    if ($r.Ok -and $r.Json.data.commandLine) { $cl = [string]$r.Json.data.commandLine.'2' }
-    if (-not $cl) { $cl = '-webMode SP -Origin_NoAppFocus' }
+    if ($r.Ok -and $r.Json.data.commandLine) { $cl = [string]$r.Json.data.commandLine.$Mode }
+    if (-not $cl) {
+        $cl = '-webMode SP -Origin_NoAppFocus'
+        if ($Mode -eq '1') { $cl = '-webMode MP -Origin_NoAppFocus' }
+    }
     return "$cl --activate-webhelper"
+}
+
+# ---------------------------------------------------------------- Join a server
+
+# Accepts a Battlelog server page URL or just the server GUID.
+function ConvertTo-ServerGuid([string]$Text) {
+    if ($Text -match '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}') { return $Matches[0].ToLower() }
+    return $null
+}
+
+# Server details, the same request the "Join" button makes (data.gameId is what the game needs).
+function Get-BattlelogServer([string]$Game, [string]$ServerGuid, [string]$SessionId) {
+    $r = Invoke-Battlelog $Game "servers/show/pc/$ServerGuid/?json=1&join=true" $SessionId $null 'servers'
+    if (-not $r.Json -or -not $r.Json.data -or -not $r.Json.data.gameId) {
+        if (-not $r.Json) { throw (Get-BattlelogError $r) }
+        throw 'Battlelog does not know that server (it may be offline, or the link is from another game).'
+    }
+    return $r.Json.data
+}
+
+# Reserves a slot on the server for 60 seconds. Battlelog's POST protection token is the first
+# 10 characters of the session cookie. Platform 1 = PC, role 1 = soldier.
+function Request-BattlelogSlot([string]$Game, [string]$PersonaId, [string]$GameId, [string]$SessionId) {
+    $sum  = $SessionId.Substring(0, [Math]::Min(10, $SessionId.Length))
+    $path = 'launcher/reserveslotbygameid/1/{0}/{1}/1/{2}/0' -f $PersonaId, $GameId, [guid]::NewGuid().ToString()
+    $r = Invoke-Battlelog $Game $path $SessionId "post-check-sum=$sum" 'servers'
+    if (-not $r.Ok) {
+        if (-not $r.Json) { throw (Get-BattlelogError $r) }
+        throw "Battlelog could not reserve a slot on that server ($($r.Json.message)). It may be full or offline."
+    }
+    return $r.Json.data
 }
 
 # One-time login code. Platform 1 = PC.
