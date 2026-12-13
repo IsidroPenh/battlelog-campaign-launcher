@@ -42,12 +42,13 @@ Keep `launcher/Launcher.cs` C# 5 compatible, since that compiler is old.
 
 ## Publishing a release
 
-1. Create and push a tag (the version comes from the tag, there is nothing else to edit):
+1. Add a section for the new version at the top of [CHANGELOG.md](CHANGELOG.md) (`## [1.2.0] - 2026-12-12`, with *Added*, *Changed* or *Fixed* lists). The release page shows that section.
+2. Create and push a tag (the version comes from the tag, there is nothing else to edit):
    ```
    git tag v1.0.0
    git push origin v1.0.0
    ```
-2. The **Release** workflow builds `BattlelogCampaignLauncher-Setup-1.0.0.exe` and `BattlelogCampaignLauncher-Portable-1.0.0.zip` on GitHub Actions and publishes them as a GitHub release. *Actions > Release > Run workflow* builds them without publishing, for testing.
+3. The **Release** workflow builds `BattlelogCampaignLauncher-Setup-1.0.0.exe` and `BattlelogCampaignLauncher-Portable-1.0.0.zip` on GitHub Actions and publishes them as a GitHub release. *Actions > Release > Run workflow* builds them without publishing, for testing.
 
 ## Code signing setup (maintainers)
 

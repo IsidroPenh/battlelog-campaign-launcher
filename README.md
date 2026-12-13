@@ -4,7 +4,7 @@
 
 [Download](../../releases/latest) · [Code signing policy](CODE_SIGNING.md) · [Contributing](CONTRIBUTING.md)
 
-Start the **single-player campaign** of **Battlefield Hardline**, **Battlefield 4** and **Battlefield 3** on PC with one click (a desktop shortcut or a Playnite button) instead of going through Battlelog in a browser.
+Start the **single-player campaign** of **Battlefield Hardline**, **Battlefield 4** and **Battlefield 3** on PC with one click (a desktop shortcut or a Playnite button) instead of going through Battlelog in a browser. You can also **join a multiplayer server directly** with a shortcut per server (experimental, tested on Hardline).
 
 On PC these games still launch through [Battlelog](https://battlelog.battlefield.com), a website. Today that usually means Steam opens the EA app, the EA app opens your browser, you click *Campaign* on Battlelog, and quite often you end up in a loop between the EA app and the website. This tool does the same steps Battlelog does, without the browser.
 
@@ -13,6 +13,8 @@ On PC these games still launch through [Battlelog](https://battlelog.battlefield
 | Battlefield Hardline | ✅ Tested |
 | Battlefield 4 | ⚠️ Should work, not tested yet |
 | Battlefield 3 | ⚠️ Should work, not tested yet |
+
+Joining a server is verified on Hardline only.
 
 BF3 and BF4 use the same Battlelog launcher code as Hardline (this tool copies its small per-game differences), but nobody has confirmed them yet. If you try one, please open an issue saying whether it worked, with your `launcher.log`.
 
@@ -43,6 +45,7 @@ Prefer no installer? Download **`BattlelogCampaignLauncher-Portable-x.y.z.zip`**
    3. Find the cookie named **`beaker.session.id`** (the **Copy name** button copies it, for the filter box) and copy its **Value**.
    4. Paste it in the assistant and click **Connect**. It should say *Connected as \<your soldier\>*.
 2. **Your games** (step 2): every game shows whether it is installed. Click **Play** to try it, **Desktop shortcut** to create a shortcut, or **Playnite** for the Playnite settings. **Desktop shortcuts for all installed games** creates them all at once, and **Add Setup to the desktop** adds a shortcut to this assistant. Next time you open the setup it goes straight to this page.
+3. **Join a multiplayer server** (optional, same page): choose the game, paste the address of a server page and click **Join**, or **Desktop shortcut** for a one-click shortcut named after the server. To get the address, open Battlelog's server list, click the server, choose **View full server page** and copy the address from your browser's address bar.
 
 > ⚠️ The `beaker.session.id` value **is your Battlelog login**. Anyone who has it can use your Battlelog account. Never post it in an issue, a screenshot or a chat. The setup saves it in `cookie.dat`, encrypted with Windows DPAPI so only your Windows user on your PC can read it, and uninstalling deletes it.
 

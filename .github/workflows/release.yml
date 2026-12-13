@@ -124,14 +124,25 @@ jobs:
           name: release-files
           path: dist/*
 
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $repo = '${{ github.server_url }}/${{ github.repository }}'
+          $text = Get-Content CHANGELOG.md -Raw
+          $m = [regex]::Match($text, '(?ms)^## \[' + [regex]::Escape($env:VERSION) + '\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)')
+          $changes = ''
+          if ($m.Success) { $changes = $m.Groups[1].Value.Trim() }
+          $lines = @()
+          $lines += ('**Download `BattlelogCampaignLauncher-Setup-{0}.exe`**, run it, and follow the setup assistant.' -f $env:VERSION)
+          $lines += 'Prefer no installer? Use the Portable zip and open `Battlelog Campaign Launcher.exe`.'
+          $lines += ''
+          if ($changes) { $lines += "## What's new"; $lines += $changes; $lines += '' }
+          $lines += ('[Code signing policy]({0}/blob/main/CODE_SIGNING.md) | [Full changelog]({0}/blob/main/CHANGELOG.md)' -f $repo)
+          $lines | Set-Content notes.md
+
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          generate_release_notes: true
-          body: |
-            **Download `BattlelogCampaignLauncher-Setup-${{ env.VERSION }}.exe`**, run it, and follow the setup assistant.
-            Prefer no installer? Use the Portable zip and open `Battlelog Campaign Launcher.exe`.
-
-            [Code signing policy](${{ github.server_url }}/${{ github.repository }}/blob/main/CODE_SIGNING.md)
+          body_path: notes.md
