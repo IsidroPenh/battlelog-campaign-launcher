@@ -52,7 +52,9 @@ Keep `launcher/Launcher.cs` C# 5 compatible, since that compiler is old.
 
 ## Code signing setup (maintainers)
 
-Releases are signed through the free [SignPath Foundation](https://signpath.org) program. One-time setup:
+> **Status:** the SignPath Foundation application was declined for now (not enough public adoption yet). Reapply when the project has more stars, outside discussions and activity; until then releases are unsigned and list SHA256 checksums.
+
+Planned setup through the free [SignPath Foundation](https://signpath.org) program (or any other certificate, adapting the workflow). One-time setup:
 
 1. Turn on two-factor authentication on GitHub (required for every member).
 2. Publish at least one release (unsigned) and fill in the approver in [CODE_SIGNING.md](CODE_SIGNING.md).
@@ -66,6 +68,6 @@ Releases are signed through the free [SignPath Foundation](https://signpath.org)
    - secret `SIGNPATH_API_TOKEN`;
    - variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`.
 6. Push a new tag. The workflow pauses twice (launcher, then installer) until an approver approves each signing request in SignPath, then publishes the signed files.
-7. Remove the *Status* note from CODE_SIGNING.md and "(application pending)" from the README.
+7. Update the *Status* note in CODE_SIGNING.md and the "Code signing" section of the README to say releases are signed.
 
 Until the variables exist, the workflow skips signing and publishes unsigned files.

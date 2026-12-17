@@ -2,7 +2,7 @@
 
 > **Just want to play?** Download the installer from **[Releases](../../releases/latest)** and run it. The files on this page are the source code; you don't need them.
 
-[Download](../../releases/latest) · [Code signing policy](CODE_SIGNING.md) · [Contributing](CONTRIBUTING.md)
+[Download](../../releases/latest) · [Code signing and checksums](CODE_SIGNING.md) · [Contributing](CONTRIBUTING.md)
 
 Start the **single-player campaign** of **Battlefield Hardline**, **Battlefield 4** and **Battlefield 3** on PC with one click (a desktop shortcut or a Playnite button) instead of going through Battlelog in a browser. You can also **join a multiplayer server directly** with a shortcut per server (experimental, tested on Hardline).
 
@@ -30,7 +30,7 @@ BF3 and BF4 use the same Battlelog launcher code as Hardline (this tool copies i
 
 1. Open the **[Releases](../../releases/latest)** page and download **`BattlelogCampaignLauncher-Setup-x.y.z.exe`**.
 2. Run it. It installs for your Windows user only, without admin rights, and adds *Battlelog Campaign Launcher* to the Start menu (and to the desktop, if you tick that box).
-   > Windows SmartScreen may say it *protected your PC*: the installer is not code-signed yet, and new files need some downloads before SmartScreen trusts them. Click **More info > Run anyway**. The installer is built automatically from this repository's source by GitHub Actions; you can check the build log of each release. See the [code signing policy](CODE_SIGNING.md).
+   > Windows SmartScreen may say it *protected your PC*: the installer is **not code-signed** (see below), and new files need some downloads before SmartScreen trusts them. Click **More info > Run anyway**. The installer is built automatically from this repository's source by GitHub Actions, and every release lists the SHA256 of each file so you can [check your download](CODE_SIGNING.md#checking-your-download).
 3. When it finishes, the **setup assistant** opens. Next time, open it from the Start menu.
 
 Prefer no installer? Download **`BattlelogCampaignLauncher-Portable-x.y.z.zip`** instead, extract it to a folder that will stay put and double-click **`Battlelog Campaign Launcher.exe`** (the folder also has a short *HOW TO START.txt*).
@@ -153,9 +153,9 @@ The script only talks to `battlelog.battlefield.com` and to the EA app on your o
 
 Created in the `app` folder on your PC, never committed: `cookie.dat` (your encrypted Battlelog session), `battlelog-cookie.txt` (optional plain-text alternative for manual setups), `config.json` and `launcher.log`.
 
-## Code signing policy
+## Code signing
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) (application pending). Roles, what is signed and the privacy statement are in [CODE_SIGNING.md](CODE_SIGNING.md).
+Releases are **not code-signed yet**. A free certificate from the [SignPath Foundation](https://signpath.org) was requested and declined for now, because the project is too new to meet their public-visibility requirements; it can be requested again once the project has more adoption. Until then, every release lists the SHA256 of its files, and the installer is built by GitHub Actions from the tagged source. Details and how to verify a download are in [CODE_SIGNING.md](CODE_SIGNING.md).
 
 ## Contributing
 

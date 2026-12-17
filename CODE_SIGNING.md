@@ -1,10 +1,20 @@
 ﻿# Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Releases are **not code-signed** at the moment, so Windows SmartScreen shows an *unknown publisher* warning (**More info > Run anyway**).
 
-> **Status:** the project has applied to the SignPath Foundation program. Until it is accepted, releases are **not signed** and Windows SmartScreen shows an *unknown publisher* warning. Signed releases will show **SignPath Foundation** as the publisher.
+> **Status:** the project applied to the [SignPath Foundation](https://signpath.org) program and was declined for now: the program looks for existing public adoption (stars, forks, contributors, outside discussions, sustained activity) and the project is new. It will apply again when it has more recognition. Until a certificate is issued, the sections below describe the **planned** signing policy; nothing is signed yet.
 
-## What is signed
+## Checking your download
+
+Each release lists the SHA256 of every file under *SHA256 checksums*. The files are built by [GitHub Actions](.github/workflows/release.yml) from the tagged source, so the build log of each release is public. To compare a file you downloaded:
+
+```powershell
+Get-FileHash ".\BattlelogCampaignLauncher-Setup-x.y.z.exe" -Algorithm SHA256
+```
+
+The hash printed must be identical to the one in the release notes.
+
+## What is signed (planned)
 
 Only these release files, built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) from the tagged source code in this repository:
 
@@ -35,7 +45,7 @@ The setup assistant can also check whether a newer version exists, but only if y
 
 There is no telemetry or analytics. Your Battlelog session is stored only on your PC, encrypted for your Windows user, and the uninstaller deletes it. Battlelog and the EA app are run by Electronic Arts under [EA's privacy policy](https://www.ea.com/legal/privacy-policy).
 
-## Checking a signature
+## Checking a signature (once releases are signed)
 
 ```powershell
 Get-AuthenticodeSignature ".\Battlelog Campaign Launcher.exe" | Format-List Status, SignerCertificate

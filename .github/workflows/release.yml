@@ -137,7 +137,15 @@ jobs:
           $lines += 'Prefer no installer? Use the Portable zip and open `Battlelog Campaign Launcher.exe`.'
           $lines += ''
           if ($changes) { $lines += "## What's new"; $lines += $changes; $lines += '' }
-          $lines += ('[Code signing policy]({0}/blob/main/CODE_SIGNING.md) | [Full changelog]({0}/blob/main/CHANGELOG.md)' -f $repo)
+          $lines += '## SHA256 checksums'
+          $lines += ''
+          $lines += 'Not code-signed yet. Compare with `Get-FileHash <file> -Algorithm SHA256`.'
+          $lines += ''
+          $lines += '```'
+          foreach ($f in Get-ChildItem dist -File | Sort-Object Name) { $lines += ('{0}  {1}' -f (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower(), $f.Name) }
+          $lines += '```'
+          $lines += ''
+          $lines += ('[Code signing and checksums]({0}/blob/main/CODE_SIGNING.md) | [Full changelog]({0}/blob/main/CHANGELOG.md)' -f $repo)
           $lines | Set-Content notes.md
 
       - name: Publish release

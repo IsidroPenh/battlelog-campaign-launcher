@@ -3,6 +3,12 @@
 All notable changes to this project are listed here. The newest version is first.
 Each release on GitHub shows the section of its version.
 
+## [1.2.1] - 2026-12-16
+
+### Changed
+- Release notes now list the SHA256 of every file.
+- README and CODE_SIGNING.md say plainly that releases are not code-signed yet.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added
